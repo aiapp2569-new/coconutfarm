@@ -1,0 +1,17 @@
+{
+  "name": "สวนมะพร้าวของฉัน",
+  "short_name": "สวนมะพร้าว",
+  "start_url": "/coconutfarm/",
+  "scope": "/coconutfarm/",
+  "display": "standalone",
+  "background_color": "#166534",
+  "theme_color": "#166534",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%23166534'/%3E%3Ccircle cx='256' cy='280' r='145' fill='%234ade80'/%3E%3Cpath d='M256 135c-35 0-65 18-80 45 25-10 55-12 80-12s55 2 80 12c-15-27-45-45-80-45z' fill='%2315803d'/%3E%3Cpath d='M256 95c-8 0-15 20-15 45h30c0-25-7-45-15-45z' fill='%2386efac'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
