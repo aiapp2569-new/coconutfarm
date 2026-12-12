@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Coconut Farm Manager - ระบบจัดการสวนมะพร้าว</title>
+    
+    <!-- Google Fonts: Sarabun ทั้งระบบ -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                        body: ['Sarabun', 'sans-serif'],
+                    },
+                    colors: {
+                        coco: {
+                            50: '#f2fbf5',
+                            100: '#e1f7e8',
+                            200: '#c3edd1',
+                            300: '#94deaf',
+                            400: '#5cc685',
+                            500: '#35ab64',
+                            600: '#258b4e',
+                            700: '#206f40',
+                            800: '#1d5836',
+                            900: '#19492e',
+                            cream: '#faf9f5',
+                            brown: '#5c4033'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ป้องกันการเลื่อนซ้ายขวา และปรับแต่ง Scrollbar */
+        body {
+            background-color: #faf9f5;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* เอฟเฟกต์เวลากดปุ่มบนมือถือ */
+        .btn-press:active {
+            transform: scale(0.96);
+        }
+        /* สไตล์ Toast Notification */
+        @keyframes slideDown {
+            from { transform: translate(-50%, -100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .toast-animate {
+            animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-24 select-none">
+
+    <!-- Toast Notification Container (แทน alert) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none"></div>
+
+    <!-- Custom Modal Container (แทน confirm) -->
+    <div id="modal-container" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl transform transition-all">
+            <div id="modal-icon" class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4 mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="modal-title" class="text-xl font-bold text-center text-slate-900 mb-2">ยืนยันการทำรายการ</h3>
+            <p id="modal-desc" class="text-center text-slate-600 text-sm mb-6 font-body">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+            <div class="grid grid-cols-2 gap-3">
+                <button id="modal-cancel" class="py-3 px-4 rounded-2xl bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 btn-press">ยกเลิก</button>
+                <button id="modal-confirm" class="py-3 px-4 rounded-2xl bg-red-600 text-white font-semibold hover:bg-red-700 btn-press">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header & Top Summary Bar -->
+    <header class="bg-gradient-to-br from-coco-800 via-coco-700 to-coco-600 text-white pt-4 pb-6 px-4 rounded-b-[2rem] shadow-lg sticky top-0 z-30">
+        <div class="max-w-lg mx-auto">
+            <!-- Top Title & Quick Actions -->
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center text-2xl shadow-inner">
+                        🥥
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold leading-tight tracking-tight">สวนมะพร้าวของฉัน</h1>
+                        <p class="text-xs text-coco-100 font-body">ระบบจัดการสต็อกและการเงิน</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleCloudModal()" title="ตั้งค่าเชื่อมต่อ Google Sheets" id="cloud-status-btn" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition btn-press flex items-center gap-1.5 text-xs font-medium">
+                        <i data-lucide="cloud" class="w-4 h-4"></i>
+                        <span id="cloud-status-text" class="hidden sm:inline">ออนไลน์</span>
+                    </button>
+                    <button onclick="exportToCSV()" title="ส่งออกไฟล์ CSV" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition btn-press flex items-center gap-1.5 text-xs font-medium">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">CSV</span>
+                    </button>
+                    <button onclick="confirmResetData()" title="รีเซ็ตข้อมูลตัวอย่าง" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white transition btn-press">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cloud Settings Modal (ตั้งค่า Web App URL ของ Google Apps Script) -->
+            <div id="cloud-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 items-center justify-center p-4 text-slate-800">
+                <div class="bg-white rounded-3xl max-w-md w-full p-5 shadow-2xl space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                        <div class="flex items-center gap-2">
+                            <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                                <i data-lucide="cloud" class="w-5 h-5"></i>
+                            </span>
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">เชื่อมต่อ Google Sheets</h3>
+                                <p class="text-[11px] text-slate-500">ซิงค์ข้อมูลออนไลน์ข้ามอุปกรณ์</p>
+                            </div>
+                        </div>
+                        <button onclick="toggleCloudModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-semibold text-slate-700 block mb-1">Google Apps Script Web App URL</label>
+                        <input type="url" id="cloud-webhook-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-sky-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="saveCloudUrlAndPull()" class="h-11 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 btn-press">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            <span>บันทึก & ดึงข้อมูล</span>
+                        </button>
+                        <button type="button" onclick="pushAllStateToCloud()" class="h-11 rounded-xl bg-coco-600 hover:bg-coco-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 btn-press">
+                            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                            <span>อัปโหลดข้อมูลขึ้นชีต</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                        <span id="cloud-last-sync">สถานะ: ยังไม่ได้เชื่อมต่อ</span>
+                        <button type="button" onclick="clearCloudWebhook()" class="text-red-600 hover:underline">ยกเลิกการเชื่อมต่อ</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Filter Bar (เลือกช่วงวันที่ & มุมมอง) -->
+            <div class="bg-coco-900/40 backdrop-blur-sm border border-white/15 rounded-2xl p-2 mb-3 space-y-2">
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="dash-date-preset" onchange="handleDashDatePreset()" class="bg-white/15 text-white text-xs font-medium rounded-xl px-2.5 py-2 border border-white/10 focus:outline-none">
+                        <option value="ALL" class="text-slate-800">📅 ตั้งแต่เริ่มใช้งาน</option>
+                        <option value="TODAY" class="text-slate-800">📅 วันนี้</option>
+                        <option value="7DAYS" class="text-slate-800">📅 7 วันล่าสุด</option>
+                        <option value="MONTH" class="text-slate-800">📅 เดือนนี้</option>
+                        <option value="CUSTOM" class="text-slate-800">📅 เลือกช่วงวันที่เอง...</option>
+                    </select>
+                    <select id="dash-view-mode" onchange="updateAllUI()" class="bg-white/15 text-white text-xs font-medium rounded-xl px-2.5 py-2 border border-white/10 focus:outline-none">
+                        <option value="ALL" class="text-slate-800">👁️ ดูภาพรวมทั้งหมด</option>
+                        <option value="WHOLESALE" class="text-slate-800">👁️ เฉพาะขายหน้าสวน</option>
+                        <option value="POS" class="text-slate-800">👁️ เฉพาะขายหน้าร้าน</option>
+                    </select>
+                </div>
+                <!-- ช่องเลือกช่วงวันที่เอง (ซ่อนไว้จนกว่าจะเลือก CUSTOM) -->
+                <div id="dash-custom-dates" class="hidden grid-cols-2 gap-2 pt-1">
+                    <div>
+                        <span class="text-[10px] text-coco-200 block mb-0.5">ตั้งแต่</span>
+                        <input type="date" id="dash-start-date" onchange="updateAllUI()" class="w-full bg-white text-slate-800 text-xs rounded-lg px-2 py-1.5 font-medium">
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-coco-200 block mb-0.5">ถึงวันที่</span>
+                        <input type="date" id="dash-end-date" onchange="updateAllUI()" class="w-full bg-white text-slate-800 text-xs rounded-lg px-2 py-1.5 font-medium">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real-time Stock & Profit Cards -->
+            <div class="grid grid-cols-12 gap-2.5">
+                <!-- Stock Card (แยกสต็อกลูก และ สต็อกแก้ว) -->
+                <div class="col-span-5 bg-white text-slate-800 rounded-2xl p-3 shadow-md flex flex-col justify-between relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-bold text-coco-700 bg-coco-100 px-2 py-0.5 rounded-lg">สต็อกคงเหลือ</span>
+                        <span class="text-sm">🌴</span>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="flex items-baseline justify-between border-b border-slate-100 pb-1">
+                            <span id="top-stock-coco" class="text-xl font-bold text-coco-800 tracking-tight">0</span>
+                            <span class="text-xs font-medium text-slate-500">ลูก</span>
+                        </div>
+                        <div class="flex items-baseline justify-between">
+                            <span id="top-stock-cup" class="text-lg font-bold text-sky-600 tracking-tight">0</span>
+                            <span class="text-xs font-medium text-slate-500">แก้ว</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Financial Summary Card -->
+                <div class="col-span-7 bg-coco-900/50 backdrop-blur-md border border-white/15 rounded-2xl p-3 flex flex-col justify-between">
+                    <div class="flex justify-between items-center border-b border-white/10 pb-1.5">
+                        <span class="text-xs text-coco-100" id="top-profit-label">กำไรสุทธิ</span>
+                        <span id="top-profit" class="text-lg font-bold text-emerald-300">฿0</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-1.5">
+                        <div>
+                            <span class="text-[11px] text-coco-200 block" id="top-income-label">รายรับ</span>
+                            <span id="top-income" class="text-sm font-semibold text-white">฿0</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[11px] text-red-200 block">รายจ่าย</span>
+                            <span id="top-expense" class="text-sm font-semibold text-red-300">฿0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-lg mx-auto px-4 pt-5">
+
+        <!-- ========================================== -->
+        <!-- TAB 2: ขายปลีก & ขายเป็นแก้ว (POS หน้าร้าน) - Default Active -->
+        <!-- ========================================== -->
+        <section id="tab-pos" class="tab-content space-y-4">
+            
+            <!-- แถบวันที่ สถานที่ และตั้งค่าการขาย -->
+            <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-base">📍</span>
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-800">ข้อมูลการขายรอบนี้</h2>
+                            <p class="text-[11px] text-slate-500 font-body" id="pos-active-location-label">สถานที่: ตลาดนัดหน้าวัด</p>
+                        </div>
+                    </div>
+                    <button onclick="togglePosSetup()" class="text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition btn-press">
+                        <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                        <span>ตั้งค่าขาย</span>
+                    </button>
+                </div>
+
+                <!-- วันที่ขาย & Note เพิ่มเติม -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1">วันที่ขาย</label>
+                        <input type="date" id="pos-date" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
+                    </div>
+                    <div>
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1">สถานที่ขาย</label>
+                        <input type="text" id="pos-location" oninput="updatePosLocationDisplay()" placeholder="เช่น ตลาดนัด, หน้าสวน" class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-800">
+                    </div>
+                </div>
+                <div>
+                    <input type="text" id="pos-note" placeholder="📝 Note เพิ่มเติมสำหรับการขาย (ไม่บังคับ)..." class="w-full h-9 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                </div>
+
+                <!-- กล่อง Setup ตั้งค่าราคา โปรโมชัน และขายเหมา -->
+                <div id="pos-setup-box" class="hidden pt-3 border-t border-slate-100 space-y-3 bg-amber-50/50 p-3 rounded-2xl">
+                    <h3 class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                        <i data-lucide="settings" class="w-3.5 h-3.5"></i> ปรับแต่งราคาและโปรโมชัน
+                    </h3>
+                    
+                    <!-- ตั้งค่าขายเป็นลูก -->
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200/60 space-y-2">
+                        <p class="text-[11px] font-bold text-coco-800">🥥 ตั้งค่าขายเป็นลูก</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[10px] text-slate-500 block">ราคาลูกละ</label>
+                                <input type="number" id="setup-coco-price" class="w-full h-9 px-2 rounded-lg border border-slate-200 text-xs font-bold text-center">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block">โปรฯ (กี่ลูก)</label>
+                                <input type="number" id="setup-coco-promo-qty" class="w-full h-9 px-2 rounded-lg border border-slate-200 text-xs font-bold text-center">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block">ราคาโปรฯ (บาท)</label>
+                                <input type="number" id="setup-coco-promo-price" class="w-full h-9 px-2 rounded-lg border border-slate-200 text-xs font-bold text-center">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ตั้งค่าขายเป็นแก้ว -->
+                    <div class="bg-white p-2.5 rounded-xl border border-amber-200/60 space-y-2">
+                        <p class="text-[11px] font-bold text-sky-800">🥤 ตั้งค่าขายเป็นแก้ว</p>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[10px] text-slate-500 block">ราคาแก้วละ</label>
+                                <input type="number" id="setup-cup-price" class="w-full h-9 px-2 rounded-lg border border-slate-200 text-xs font-bold text-center">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block">โปรฯ (กี่แก้ว)</label>
+                                <input type="number" id="setup-cup-promo-qty" class="w-full h-9 px-2 rounded-lg border border-slate-200 text-xs font-bold text-center">
+                            </div>
+                            <div>
+                                <label class="text-[10px] text-slate-500 block">ราคาโปรฯ (บาท)</label>
+                                <input type="number" id="setup-cup-promo-price" class="w-full h-9 px-2 rounded-lg border border-slate-200 text-xs font-bold text-center">
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" onclick="savePosSetup()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm btn-press">
+                        บันทึกการตั้งค่าขาย
+                    </button>
+                </div>
+            </div>
+
+            <!-- หมวดที่ 1: ขายปลีกเป็นลูก -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-coco-100 text-coco-700 flex items-center justify-center text-lg">🥥</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800">ขายปลีกเป็นลูก</h2>
+                            <p class="text-xs text-slate-500 font-body" id="pos-coco-subtitle">ลูกละ 20.- | โปร 6 ลูก 100.-</p>
+                        </div>
+                    </div>
+                    <span class="text-xs font-semibold text-coco-700 bg-coco-50 px-2.5 py-1 rounded-full border border-coco-200">
+                        เหลือ <span id="pos-coco-stock-badge">0</span> ลูก
+                    </span>
+                </div>
+
+                <!-- ปุ่มกดด่วน ขายเป็นลูก -->
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button onclick="quickSellCoconuts(1)" class="bg-coco-50 hover:bg-coco-100 active:bg-coco-200 border-2 border-coco-200 rounded-2xl p-3.5 text-left transition btn-press flex flex-col justify-between">
+                        <div class="flex justify-between items-center w-full mb-1">
+                            <span class="text-sm font-bold text-coco-900">ขาย 1 ลูก</span>
+                            <span class="bg-white text-coco-700 text-xs font-bold px-2 py-0.5 rounded-lg shadow-sm">+1</span>
+                        </div>
+                        <span class="text-2xl font-bold text-coco-700"><span id="btn-coco-unit-price">20</span> <span class="text-sm font-normal">บาท</span></span>
+                    </button>
+
+                    <button onclick="quickSellCoconuts(appState.posConfig.cocoPromoQty)" class="bg-gradient-to-br from-coco-600 to-coco-700 hover:from-coco-700 hover:to-coco-800 text-white rounded-2xl p-3.5 text-left shadow-md shadow-coco-600/20 transition btn-press flex flex-col justify-between relative overflow-hidden">
+                        <span class="absolute top-0 right-0 bg-amber-400 text-amber-950 text-[11px] font-bold px-2.5 py-0.5 rounded-bl-xl shadow-sm">โปรฯ</span>
+                        <div class="flex justify-between items-center w-full mb-1 pr-10">
+                            <span class="text-sm font-bold">โปร <span id="btn-coco-promo-qty">6</span> ลูก</span>
+                        </div>
+                        <span class="text-2xl font-bold"><span id="btn-coco-promo-price">100</span> <span class="text-sm font-normal text-coco-100">บาท</span></span>
+                    </button>
+                </div>
+
+                <!-- ช่องกรอกจำนวนลูกเอง (คำนวณโปรอัตโนมัติ) -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 mb-3">
+                    <label class="text-xs font-semibold text-slate-600 block mb-2">ระบุจำนวนลูกเอง (เช่น 8 ลูก = 1 โปร + ส่วนเกิน)</label>
+                    <div class="flex items-center gap-2">
+                        <button onclick="adjustCustomInput('custom-coco-qty', -1)" class="w-12 h-12 rounded-xl bg-white border border-slate-200 text-xl font-bold text-slate-600 hover:bg-slate-100 btn-press">-</button>
+                        <input type="number" id="custom-coco-qty" min="1" placeholder="กี่ลูก?" oninput="updateCustomCocoPreview()" class="w-full h-12 rounded-xl bg-white border border-slate-200 text-center text-lg font-bold text-slate-800 focus:outline-none focus:border-coco-500">
+                        <button onclick="adjustCustomInput('custom-coco-qty', 1)" class="w-12 h-12 rounded-xl bg-white border border-slate-200 text-xl font-bold text-slate-600 hover:bg-slate-100 btn-press">+</button>
+                    </div>
+                    
+                    <div id="custom-coco-preview" class="hidden mt-3 pt-3 border-t border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p id="custom-coco-breakdown" class="text-xs text-slate-600 font-body">1 โปร (100) + 2 ลูก (40)</p>
+                            <p class="text-base font-bold text-coco-700">รวมเป็นเงิน <span id="custom-coco-total">140</span> บาท</p>
+                        </div>
+                        <button onclick="submitCustomCoconuts()" class="bg-coco-600 hover:bg-coco-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm btn-press text-sm">
+                            บันทึกขาย
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Note เฉพาะหมวดขายปลีกเป็นลูก -->
+                <div>
+                    <input type="text" id="pos-coco-note" placeholder="📝 Note เฉพาะรายการขายปลีกเป็นลูก (ไม่บังคับ)..." class="w-full h-9 px-3 rounded-xl bg-coco-50/60 border border-coco-200/80 text-xs text-slate-700 focus:outline-none focus:border-coco-500">
+                </div>
+            </div>
+
+            <!-- หมวดที่ 2: แปรรูป/ทำสต็อกแก้ว & ขายเป็นแก้ว -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-lg">🥤</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800">ขายน้ำมะพร้าว (เป็นแก้ว)</h2>
+                            <p class="text-xs text-slate-500 font-body" id="pos-cup-subtitle">แก้วละ 35.- | โปร 3 แก้ว 100.-</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleBatchCupBox()" class="text-xs font-semibold text-sky-800 bg-sky-100 hover:bg-sky-200 px-2.5 py-1.5 rounded-xl border border-sky-200 flex items-center gap-1 btn-press">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        <span>ทำสต็อกแก้ว</span>
+                    </button>
+                </div>
+
+                <!-- แสดงสต็อกแก้วคงเหลือ -->
+                <div class="mb-3 flex items-center justify-between bg-sky-50/70 px-3.5 py-2 rounded-xl border border-sky-100">
+                    <span class="text-xs text-sky-900 font-medium">สต็อกน้ำมะพร้าวพร้อมขาย:</span>
+                    <span class="text-sm font-bold text-sky-700"><span id="pos-cup-stock-badge">0</span> แก้ว</span>
+                </div>
+
+                <!-- กล่องแปรรูปลูกมะพร้าวเป็นสต็อกแก้ว (แบบเหมาเป็นรอบๆ) -->
+                <div id="batch-cup-box" class="hidden mb-4 bg-sky-50 border border-sky-200 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold text-sky-950">🥥➡️🥤 แปรรูปรอบนี้ (เบิกลูกทำเป็นแก้ว)</h3>
+                        <button onclick="toggleBatchCupBox()" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                    <p class="text-[11px] text-sky-700 font-body">ระบุจำนวนลูกที่ใช้จริง และจำนวนแก้วที่กรอกได้ในรอบนี้</p>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="text-[11px] font-semibold text-sky-900 block mb-1">ใช้มะพร้าว (ลูก)</label>
+                            <input type="number" id="batch-coco-used" min="1" placeholder="เช่น 100" class="w-full h-10 px-3 rounded-xl border border-sky-300 text-center font-bold text-slate-800 bg-white">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-semibold text-sky-900 block mb-1">ทำได้ทั้งหมด (แก้ว)</label>
+                            <input type="number" id="batch-cups-produced" min="1" placeholder="เช่น 45" class="w-full h-10 px-3 rounded-xl border border-sky-300 text-center font-bold text-sky-700 bg-white">
+                        </div>
+                    </div>
+                    <button onclick="submitCupBatchProduction()" class="w-full h-10 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm btn-press">
+                        ตัดสต็อกลูก & เพิ่มสต็อกแก้ว
+                    </button>
+                </div>
+
+                <!-- ปุ่มกดด่วน ขายเป็นแก้ว -->
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <button onclick="quickSellCups(1)" class="bg-sky-50 hover:bg-sky-100 active:bg-sky-200 border-2 border-sky-200 rounded-2xl p-3.5 text-left transition btn-press flex flex-col justify-between">
+                        <div class="flex justify-between items-center w-full mb-1">
+                            <span class="text-sm font-bold text-sky-950">ขาย 1 แก้ว</span>
+                            <span class="bg-white text-sky-700 text-xs font-bold px-2 py-0.5 rounded-lg shadow-sm">+1</span>
+                        </div>
+                        <span class="text-2xl font-bold text-sky-700"><span id="btn-cup-unit-price">35</span> <span class="text-sm font-normal">บาท</span></span>
+                    </button>
+
+                    <button onclick="quickSellCups(appState.posConfig.cupPromoQty)" class="bg-gradient-to-br from-sky-600 to-blue-700 hover:from-sky-700 hover:to-blue-800 text-white rounded-2xl p-3.5 text-left shadow-md shadow-sky-600/20 transition btn-press flex flex-col justify-between relative overflow-hidden">
+                        <span class="absolute top-0 right-0 bg-amber-400 text-amber-950 text-[11px] font-bold px-2.5 py-0.5 rounded-bl-xl shadow-sm">โปรฯ</span>
+                        <div class="flex justify-between items-center w-full mb-1 pr-10">
+                            <span class="text-sm font-bold">โปร <span id="btn-cup-promo-qty">3</span> แก้ว</span>
+                        </div>
+                        <span class="text-2xl font-bold"><span id="btn-cup-promo-price">100</span> <span class="text-sm font-normal text-sky-100">บาท</span></span>
+                    </button>
+                </div>
+
+                <!-- ช่องกรอกจำนวนแก้วเอง -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 mb-3">
+                    <label class="text-xs font-semibold text-slate-600 block mb-2">ระบุจำนวนแก้วเอง (คำนวณโปรโมชันให้อัตโนมัติ)</label>
+                    <div class="flex items-center gap-2">
+                        <button onclick="adjustCustomInput('custom-cup-qty', -1)" class="w-12 h-12 rounded-xl bg-white border border-slate-200 text-xl font-bold text-slate-600 hover:bg-slate-100 btn-press">-</button>
+                        <input type="number" id="custom-cup-qty" min="1" placeholder="กี่แก้ว?" oninput="updateCustomCupPreview()" class="w-full h-12 rounded-xl bg-white border border-slate-200 text-center text-lg font-bold text-slate-800 focus:outline-none focus:border-sky-500">
+                        <button onclick="adjustCustomInput('custom-cup-qty', 1)" class="w-12 h-12 rounded-xl bg-white border border-slate-200 text-xl font-bold text-slate-600 hover:bg-slate-100 btn-press">+</button>
+                    </div>
+                    
+                    <div id="custom-cup-preview" class="hidden mt-3 pt-3 border-t border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p id="custom-cup-breakdown" class="text-xs text-slate-600 font-body">1 โปร (100) + 1 แก้ว (35)</p>
+                            <p class="text-base font-bold text-sky-700">รวมเป็นเงิน <span id="custom-cup-total">135</span> บาท</p>
+                        </div>
+                        <button onclick="submitCustomCups()" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-sm btn-press text-sm">
+                            บันทึกขาย
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Note เฉพาะหมวดขายเป็นแก้ว -->
+                <div>
+                    <input type="text" id="pos-cup-note" placeholder="📝 Note เฉพาะรายการขายเป็นแก้ว (ไม่บังคับ)..." class="w-full h-9 px-3 rounded-xl bg-sky-50/60 border border-sky-200/80 text-xs text-slate-700 focus:outline-none focus:border-sky-500">
+                </div>
+            </div>
+
+            <!-- หมวดที่ 3: รายการขายอื่นๆ -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg">🛍️</span>
+                        <div>
+                            <h2 class="text-base font-bold text-slate-800">รายการขายอื่นๆ</h2>
+                            <p class="text-xs text-slate-500 font-body">ระบุชื่อรายการ จำนวน หน่วย และราคาขาย</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ฟอร์มกรอกรายการขายอื่นๆ -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 space-y-2.5">
+                    <div>
+                        <label class="text-[11px] font-semibold text-slate-600 block mb-1">ชื่อรายการ *</label>
+                        <input type="text" id="other-sale-title" placeholder="เช่น มะพร้าวเนื้อหนา, วุ้นมะพร้าว, ขายเหมา..." class="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 focus:outline-none focus:border-purple-500">
+                    </div>
+
+                    <div class="grid grid-cols-12 gap-2">
+                        <div class="col-span-4">
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">จำนวน</label>
+                            <input type="number" id="other-sale-qty" min="0" step="any" placeholder="เช่น 5" class="w-full h-10 px-2 rounded-xl bg-white border border-slate-200 text-xs text-center font-bold text-slate-800 focus:outline-none focus:border-purple-500">
+                        </div>
+                        <div class="col-span-4">
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">หน่วย</label>
+                            <input type="text" id="other-sale-unit" placeholder="ลูก/ถุง/กล่อง" class="w-full h-10 px-2 rounded-xl bg-white border border-slate-200 text-xs text-center font-medium text-slate-800 focus:outline-none focus:border-purple-500">
+                        </div>
+                        <div class="col-span-4">
+                            <label class="text-[11px] font-semibold text-slate-600 block mb-1">กี่บาท *</label>
+                            <input type="number" id="other-sale-price" min="1" step="any" placeholder="เช่น 150" class="w-full h-10 px-2 rounded-xl bg-white border border-slate-200 text-xs text-center font-bold text-purple-700 focus:outline-none focus:border-purple-500">
+                        </div>
+                    </div>
+
+                    <!-- ตัวเลือกตัดสต็อกลูกมะพร้าว (เผื่อกรณีขายเป็นลูก/เหมาลูก) -->
+                    <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200/80">
+                        <span class="text-[11px] font-medium text-slate-600">ตัดสต็อกลูกมะพร้าวด้วย (ถ้ามี):</span>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" id="other-sale-coco-deduct" min="0" placeholder="0" class="w-16 h-7 px-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-center font-bold text-slate-800">
+                            <span class="text-[11px] text-slate-500">ลูก</span>
+                        </div>
+                    </div>
+
+                    <!-- Note เฉพาะรายการขายอื่นๆ -->
+                    <div>
+                        <input type="text" id="pos-other-note" placeholder="📝 Note เพิ่มเติมสำหรับรายการนี้ (ไม่บังคับ)..." class="w-full h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs text-slate-700 focus:outline-none focus:border-purple-500">
+                    </div>
+
+                    <button type="button" onclick="submitOtherSale()" class="w-full h-11 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-sm transition btn-press flex items-center justify-center gap-1.5">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>บันทึกรายการขายอื่นๆ</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 1: บันทึกรอบตัด & สต็อก (Harvest & Stock) -->
+        <!-- ========================================== -->
+        <section id="tab-harvest" class="tab-content hidden space-y-5">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
+                    <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">🌴</div>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">บันทึกรอบตัดมะพร้าว</h2>
+                        <p class="text-xs text-slate-500 font-body">กรอก 2 ช่องใดก็ได้ ระบบคำนวณช่องที่ 3 ให้อัตโนมัติ</p>
+                    </div>
+                </div>
+
+                <form id="harvest-form" onsubmit="submitHarvest(event)" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs font-semibold text-slate-700 block mb-1.5">วันที่ตัดมะพร้าว *</label>
+                            <input type="date" id="harvest-date" required class="w-full h-12 px-3 rounded-2xl bg-slate-50 border border-slate-200 text-slate-800 text-sm font-medium focus:outline-none focus:border-coco-500">
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-slate-700 block mb-1.5">จำนวนตัดทั้งหมด (ลูก) *</label>
+                            <input type="number" id="harvest-total" min="1" required placeholder="เช่น 500" oninput="handleHarvestTriCalc('total')" class="w-full h-12 px-3 rounded-2xl bg-slate-50 border border-slate-200 text-lg font-bold text-slate-800 focus:outline-none focus:border-coco-500">
+                        </div>
+                    </div>
+
+                    <!-- 3 ช่องคำนวณสัมพันธ์กัน: ราคาหน้าสวน / จำนวนขายหน้าสวน / จำนวนเงินขายหน้าสวน -->
+                    <div class="bg-amber-50/60 border border-amber-200/80 rounded-2xl p-3.5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-amber-900">ส่วนขายส่งหน้าสวน (กรอก 2 ช่อง คำนวณอีก 1 ช่อง)</span>
+                            <button type="button" onclick="clearHarvestWholesaleFields()" class="text-[11px] text-amber-700 underline">ล้างค่า</button>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="text-[11px] font-semibold text-slate-700 block mb-1">ราคา/ลูก (บาท)</label>
+                                <input type="number" id="harvest-price" step="any" min="0" placeholder="เช่น 10" oninput="handleHarvestTriCalc('price')" class="w-full h-11 px-2 rounded-xl bg-white border border-amber-300 text-center text-base font-bold text-slate-800 focus:outline-none focus:border-amber-600">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-slate-700 block mb-1">ขายหน้าสวน (ลูก)</label>
+                                <input type="number" id="harvest-wholesale-qty" step="any" min="0" placeholder="เช่น 400" oninput="handleHarvestTriCalc('qty')" class="w-full h-11 px-2 rounded-xl bg-white border border-amber-300 text-center text-base font-bold text-coco-700 focus:outline-none focus:border-amber-600">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-semibold text-slate-700 block mb-1">เป็นเงิน (บาท)</label>
+                                <input type="number" id="harvest-wholesale-amount" step="any" min="0" placeholder="เช่น 4000" oninput="handleHarvestTriCalc('amount')" class="w-full h-11 px-2 rounded-xl bg-white border border-amber-300 text-center text-base font-bold text-amber-700 focus:outline-none focus:border-amber-600">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-semibold text-slate-700 block mb-1.5">ชื่อผู้รับซื้อ / Note เพิ่มเติม</label>
+                        <input type="text" id="harvest-note" placeholder="เช่น ล้งเจ๊พร, มะพร้าวรุ่นนี้ลูกใหญ่..." class="w-full h-12 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-coco-500">
+                    </div>
+
+                    <!-- กล่องสรุปยอดคงเหลือเข้าสต็อก -->
+                    <div class="bg-coco-50 border border-coco-200 rounded-2xl p-4 space-y-2">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-600">เงินสดขายหน้าสวน:</span>
+                            <span class="font-bold text-lg text-coco-700"><span id="harvest-preview-income">0</span> บาท</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm pt-2 border-t border-coco-200/70">
+                            <span class="text-slate-600">เหลือเก็บเข้าสต็อกขายเอง:</span>
+                            <span class="font-bold text-base text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-lg">+<span id="harvest-preview-stock">0</span> ลูก</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full h-14 bg-coco-600 hover:bg-coco-700 text-white font-bold text-base rounded-2xl shadow-lg shadow-coco-600/25 transition btn-press flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        <span>บันทึกรอบตัด & อัปเดตสต็อก</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 3: บันทึกรายจ่ายสวน (Expenses) -->
+        <!-- ========================================== -->
+        <section id="tab-expense" class="tab-content hidden space-y-5">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+                <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
+                    <div class="w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center text-xl">💸</div>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">บันทึกรายจ่ายและต้นทุน</h2>
+                        <p class="text-xs text-slate-500 font-body">เลือกหมวดหมู่รายจ่ายและระบุจำนวนเงิน</p>
+                    </div>
+                </div>
+
+                <form id="expense-form" onsubmit="submitExpense(event)" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs font-semibold text-slate-700 block mb-1.5">วันที่จ่าย *</label>
+                            <input type="date" id="expense-date" required class="w-full h-12 px-3 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 font-medium focus:outline-none focus:border-red-500">
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-slate-700 block mb-1.5">จำนวนเงิน (บาท) *</label>
+                            <input type="number" id="expense-amount" min="1" step="any" required placeholder="0.00" class="w-full h-12 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-xl font-bold text-red-600 focus:outline-none focus:border-red-500">
+                        </div>
+                    </div>
+
+                    <!-- Pull down menu หมวดหมู่รายจ่าย -->
+                    <div>
+                        <label class="text-xs font-semibold text-slate-700 block mb-1.5">หมวดหมู่รายจ่าย *</label>
+                        <div class="relative">
+                            <select id="expense-category-select" onchange="handleExpenseCategoryChange()" class="w-full h-12 pl-4 pr-10 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-800 appearance-none focus:outline-none focus:border-red-500">
+                                <option value="ค่าแรงตัด/ขึ้นมะพร้าว">🧗‍♂️ ค่าแรงตัด / ขึ้นมะพร้าว</option>
+                                <option value="ค่าปุ๋ย/ยา/ฮอร์โมน">🌱 ค่าปุ๋ย / ยา / ฮอร์โมน</option>
+                                <option value="ค่าตัดหญ้า/น้ำมัน">⛽ ค่าตัดหญ้า / ค่าน้ำมัน</option>
+                                <option value="ค่าแก้ว">🥤 ค่าแก้ว</option>
+                                <option value="ค่าหลอด">🥢 ค่าหลอด</option>
+                                <option value="ค่าน้ำแข็ง">🧊 ค่าน้ำแข็ง</option>
+                                <option value="ค่าเช่าที่ขายของ">⛺ ค่าเช่าที่ขายของ</option>
+                                <option value="OTHER">✏️ ค่าใช้จ่ายอื่นๆ (ระบุเอง)...</option>
+                            </select>
+                            <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 absolute right-3.5 top-3.5 pointer-events-none"></i>
+                        </div>
+                    </div>
+
+                    <!-- ช่องเติมเองเมื่อเลือก "ค่าใช้จ่ายอื่นๆ" -->
+                    <div id="expense-custom-cat-box" class="hidden">
+                        <label class="text-xs font-semibold text-red-700 block mb-1.5">ระบุชื่อรายการค่าใช้จ่าย *</label>
+                        <input type="text" id="expense-custom-cat-input" placeholder="เช่น ค่าถุงหิ้ว, ค่าซ่อมเครื่องสูบน้ำ..." class="w-full h-12 px-4 rounded-2xl bg-red-50/50 border border-red-200 text-sm font-medium text-slate-800 focus:outline-none focus:border-red-500">
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-semibold text-slate-700 block mb-1.5">หมายเหตุ / Note เพิ่มเติม</label>
+                        <input type="text" id="expense-note" placeholder="เช่น ค่าขึ้นมะพร้าว 500 ลูกๆ ละ 2 บาท" class="w-full h-12 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-red-500">
+                    </div>
+
+                    <button type="submit" class="w-full h-14 bg-red-600 hover:bg-red-700 text-white font-bold text-base rounded-2xl shadow-lg shadow-red-600/20 transition btn-press flex items-center justify-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        <span>บันทึกรายจ่าย</span>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 4: ประวัติรายการ & สรุปวิเคราะห์ (Analytics & History) -->
+        <!-- ========================================== -->
+        <section id="tab-analytics" class="tab-content hidden space-y-5">
+            
+            <!-- ตัวกรองช่วงวันที่ และประเภท สำหรับหน้าสรุป & ประวัติ -->
+            <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-100 space-y-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="filter" class="w-4 h-4 text-coco-600"></i>
+                    <h2 class="text-sm font-bold text-slate-800">ตัวกรองสรุปและประวัติรายการ</h2>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[11px] font-semibold text-slate-500 block mb-1">ช่วงเวลา</label>
+                        <select id="hist-date-preset" onchange="handleHistDatePreset()" class="w-full h-10 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                            <option value="ALL">ตั้งแต่เริ่มใช้งาน</option>
+                            <option value="TODAY">วันนี้</option>
+                            <option value="7DAYS">7 วันล่าสุด</option>
+                            <option value="MONTH">เดือนนี้</option>
+                            <option value="CUSTOM">เลือกช่วงวันที่เอง...</option>
+                        </select>
+                    </div>
+                    <div>
+        // 1. STATE MANAGEMENT & LOCAL STORAGE + GOOGLE SHEETS SYNC
+        // =========================================================================
+        const STORAGE_KEY = 'coconut_farm_manager_v2';
+        const WEBHOOK_STORAGE_KEY = 'coconut_farm_gs_webhook_url';
+
+        let cloudWebhookUrl = localStorage.getItem(WEBHOOK_STORAGE_KEY) || '';
+        let isCloudSyncing = false;
+
+        let appState = {
+            stockCoconuts: 0,   // สต็อกลูกมะพร้าวคงเหลือ (ลูก)
+            stockCups: 0,       // สต็อกน้ำมะพร้าวพร้อมขาย (แก้ว)
+            posConfig: {
+                location: 'ตลาดนัดหน้าวัด',
+                cocoPrice: 20,
+                cocoPromoQty: 6,
+                cocoPromoPrice: 100,
+                cupPrice: 35,
+                cupPromoQty: 3,
+                cupPromoPrice: 100
+            },
+            transactions: []    // ประวัติรายการทั้งหมด
+        };
+
+        function updateCloudStatusBadge(mode = 'idle') {
+            const btnText = document.getElementById('cloud-status-text');
+            const lastSyncEl = document.getElementById('cloud-last-sync');
+            if (!cloudWebhookUrl) {
+                if (btnText) btnText.innerText = 'ออฟไลน์';
+                if (lastSyncEl) lastSyncEl.innerText = 'สถานะ: เก็บเฉพาะในเครื่อง (Local)';
+                return;
+            }
+            if (mode === 'syncing') {
+                if (btnText) btnText.innerText = 'กำลังซิงค์...';
+                if (lastSyncEl) lastSyncEl.innerText = 'สถานะ: กำลังส่ง/ดึงข้อมูลกับ Google Sheets...';
+            } else if (mode === 'error') {
+                if (btnText) btnText.innerText = 'ซิงค์ผิดพลาด';
+                if (lastSyncEl) lastSyncEl.innerText = 'สถานะ: เชื่อมต่อไม่ได้ (บันทึกสำรองในเครื่องแล้ว)';
+            } else {
+                if (btnText) btnText.innerText = 'ออนไลน์';
+                const nowTime = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                if (lastSyncEl) lastSyncEl.innerText = `สถานะ: เชื่อมต่อแล้ว (อัปเดตล่าสุด ${nowTime})`;
+            }
+        }
+
+        function toggleCloudModal() {
+            const modal = document.getElementById('cloud-modal');
+            const urlInput = document.getElementById('cloud-webhook-url');
+            if (modal.classList.contains('hidden')) {
+                urlInput.value = cloudWebhookUrl;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        async function saveCloudUrlAndPull() {
+            const inputVal = document.getElementById('cloud-webhook-url').value.trim();
+            if (!inputVal) {
+                showToast('กรุณาวางลิงก์ Web App URL จาก Google Apps Script', 'error');
+                return;
+            }
+            cloudWebhookUrl = inputVal;
+            localStorage.setItem(WEBHOOK_STORAGE_KEY, cloudWebhookUrl);
+            updateCloudStatusBadge('syncing');
+            await pullStateFromCloud(true);
+            toggleCloudModal();
+        }
+
+        function clearCloudWebhook() {
+            cloudWebhookUrl = '';
+            localStorage.removeItem(WEBHOOK_STORAGE_KEY);
+            document.getElementById('cloud-webhook-url').value = '';
+            updateCloudStatusBadge('idle');
+            showToast('ยกเลิกการเชื่อมต่อ Google Sheets แล้ว');
+        }
+
+        async function sendCloudAction(payload) {
+            if (!cloudWebhookUrl || isCloudSyncing) return false;
+            isCloudSyncing = true;
+            updateCloudStatusBadge('syncing');
+            try {
+                // ใช้ text/plain เพื่อหลีกเลี่ยง CORS preflight กับ Google Apps Script Web App
+                const res = await fetch(cloudWebhookUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                const json = await res.json();
+                if (!json.ok) {
+                    throw new Error(json.error || 'Unknown Apps Script error');
+                }
+                updateCloudStatusBadge('online');
+                return true;
+            } catch (err) {
+                console.error('Cloud POST error:', err);
+                updateCloudStatusBadge('error');
+                return false;
+            } finally {
+                isCloudSyncing = false;
+            }
+        }
+
+        async function pullStateFromCloud(showNotify = false) {
+            if (!cloudWebhookUrl) return false;
+            isCloudSyncing = true;
+            updateCloudStatusBadge('syncing');
+            try {
+                const sep = cloudWebhookUrl.includes('?') ? '&' : '?';
+                const res = await fetch(`${cloudWebhookUrl}${sep}t=${Date.now()}`);
+                const json = await res.json();
+                if (json && json.ok && json.data) {
+                    appState = {
+                        stockCoconuts: Number(json.data.stockCoconuts || 0),
+                        stockCups: Number(json.data.stockCups || 0),
+                        posConfig: {
+                            ...appState.posConfig,
+                            ...(json.data.posConfig || {})
+                        },
+                        transactions: Array.isArray(json.data.transactions) ? json.data.transactions : []
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    syncPosConfigToUI();
+                    updateAllUI();
+                    updateCloudStatusBadge('online');
+                    if (showNotify) {
+                        showToast('ดึงข้อมูลจาก Google Sheets สำเร็จแล้ว');
+                    }
+                    return true;
+                }
+                throw new Error(json.error || 'Invalid response format');
+            } catch (err) {
+                console.error('Cloud GET error:', err);
+                updateCloudStatusBadge('error');
+                if (showNotify) {
+                    showToast('ดึงข้อมูลไม่สำเร็จ ตรวจสอบ URL และสิทธิ์การเข้าถึง (Anyone)', 'error');
+                }
+                return false;
+            } finally {
+                isCloudSyncing = false;
+            }
+        }
+
+        async function pushAllStateToCloud() {
+            if (!cloudWebhookUrl) {
+                showToast('กรุณากรอก Web App URL ก่อนครับ', 'error');
+                return;
+            }
+            const ok = await sendCloudAction({
+                action: 'SYNC_ALL',
+                state: appState
+            });
+            if (ok) {
+                showToast('อัปโหลดข้อมูลทั้งหมดขึ้น Google Sheets แล้ว');
+                toggleCloudModal();
+            } else {
+                showToast('อัปโหลดไม่สำเร็จ ตรวจสอบลิงก์และลองใหม่อีกครั้ง', 'error');
+            }
+        }
+
+        // ข้อมูลตัวอย่างเริ่มต้น
+        function getSampleData() {
+            const today = new Date().toISOString().split('T')[0];
+            const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+            const twoDaysAgo = new Date(Date.now() - 172800000).toISOString().split('T')[0];
+            const twentyDaysAgo = new Date(Date.now() - 20 * 86400000).toISOString().split('T')[0];
+            const fortyDaysAgo = new Date(Date.now() - 40 * 86400000).toISOString().split('T')[0];
+
+            return {
+                stockCoconuts: 68, // ตัด 500 -> ขายส่ง 400 -> เหลือ 100 -> ทำน้ำ 20 ลูก -> ขายปลีก 12 ลูก = 68 ลูก
+                stockCups: 36,     // ทำน้ำได้ 45 แก้ว -> ขายไป 9 แก้ว = เหลือ 36 แก้ว
+                posConfig: {
+                    location: 'ตลาดนัดหน้าวัด',
+                    cocoPrice: 20,
+                    cocoPromoQty: 6,
+                    cocoPromoPrice: 100,
+                    cupPrice: 35,
+                    cupPromoQty: 3,
+                    cupPromoPrice: 100
+                },
+                transactions: [
+                    {
+                        id: 'tx_sample_6',
+                        date: today,
+                        timestamp: Date.now() - 50000,
+                        type: 'INCOME',
+                        subType: 'CUP',
+                        title: 'ขายน้ำมะพร้าว 9 แก้ว',
+                        amount: 300,
+                        cupsSold: 9,
+                        location: 'ตลาดนัดหน้าวัด',
+                        note: 'โปร 3 แก้ว (100.-) x 3 ชุด'
+                    },
+                    {
+                        id: 'tx_sample_5',
+                        date: today,
+                        timestamp: Date.now() - 100000,
+                        type: 'BATCH_CUP',
+                        subType: 'CUP',
+                        title: 'แปรรูปทำสต็อกน้ำ 45 แก้ว (ใช้ 20 ลูก)',
+                        amount: 0,
+                        coconutsUsed: 20,
+                        cupsAdded: 45,
+                        location: 'ตลาดนัดหน้าวัด',
+                        note: 'มะพร้าวรอบนี้น้ำเยอะ'
+                    },
+                    {
+                        id: 'tx_sample_4',
+                        date: today,
+                        timestamp: Date.now() - 3600000,
+                        type: 'INCOME',
+                        subType: 'RETAIL',
+                        title: 'ขายปลีก 12 ลูก',
+                        amount: 200,
+                        coconutsUsed: 12,
+                        location: 'ตลาดนัดหน้าวัด',
+                        note: 'โปร 6 ลูก (100.-) x 2 ชุด'
+                    },
+                    {
+                        id: 'tx_sample_3',
+                        date: yesterday,
+                        timestamp: Date.now() - 86400000,
+                        type: 'EXPENSE',
+                        subType: 'EXPENSE',
+                        category: 'ค่าแก้ว',
+                        title: 'ค่าแก้ว',
+                        amount: 180,
+                        note: 'ซื้อแก้ว 22 ออนซ์ 2 แถว'
+                    },
+                    {
+                        id: 'tx_sample_2',
+                        date: twoDaysAgo,
+                        timestamp: Date.now() - 172800000,
+                        type: 'EXPENSE',
+                        subType: 'EXPENSE',
+                        category: 'ค่าแรงตัด/ขึ้นมะพร้าว',
+                        title: 'ค่าแรงตัด/ขึ้นมะพร้าว',
+                        amount: 1000,
+                        note: 'ค่าจ้างขึ้นมะพร้าว 500 ลูก (ลูกละ 2 บาท)'
+                    },
+                    {
+                        id: 'tx_sample_1',
+                        date: twoDaysAgo,
+                        timestamp: Date.now() - 172900000,
+                        type: 'HARVEST',
+                        subType: 'WHOLESALE',
+                        title: 'ตัดมะพร้าว 500 ลูก (ขายหน้าสวน 400 ลูก)',
+                        amount: 4000,
+                        totalHarvested: 500,
+                        wholesaleQty: 400,
+                        pricePerUnit: 10,
+                        stockAdded: 100,
+                        note: 'ล้งเจ๊พร รับซื้อลูกละ 10 บาท'
+                    },
+                    {
+                        id: 'tx_sample_0b',
+                        date: twentyDaysAgo,
+                        timestamp: Date.now() - 20 * 86400000,
+                        type: 'HARVEST',
+                        subType: 'WHOLESALE',
+                        title: 'ตัดมะพร้าว 450 ลูก (ขายหน้าสวน 450 ลูก)',
+                        amount: 3825,
+                        totalHarvested: 450,
+                        wholesaleQty: 450,
+                        pricePerUnit: 8.5,
+                        stockAdded: 0,
+                        note: 'ล้งเจ๊พร รับซื้อลูกละ 8.5 บาท'
+                    },
+                    {
+                        id: 'tx_sample_0a',
+                        date: fortyDaysAgo,
+                        timestamp: Date.now() - 40 * 86400000,
+                        type: 'HARVEST',
+                        subType: 'WHOLESALE',
+                        title: 'ตัดมะพร้าว 480 ลูก (ขายหน้าสวน 480 ลูก)',
+                        amount: 4320,
+                        totalHarvested: 480,
+                        wholesaleQty: 480,
+                        pricePerUnit: 9,
+                        stockAdded: 0,
+                        note: 'ล้งเจ๊พร รับซื้อลูกละ 9 บาท'
+                    }
+                ]
+            };
+        }
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    appState = JSON.parse(saved);
+                } else {
+                    appState = getSampleData();
+                    saveState();
+                }
+            } catch (e) {
+                console.error('Error loading state:', e);
+                appState = getSampleData();
+            }
+            
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('pos-date').value = today;
+            document.getElementById('harvest-date').value = today;
+            document.getElementById('expense-date').value = today;
+            document.getElementById('dash-start-date').value = today;
+            document.getElementById('dash-end-date').value = today;
+            document.getElementById('hist-start-date').value = today;
+            document.getElementById('hist-end-date').value = today;
+
+            syncPosConfigToUI();
+            updateAllUI();
+            updateCloudStatusBadge(cloudWebhookUrl ? 'online' : 'idle');
+
+            if (cloudWebhookUrl) {
+                pullStateFromCloud(false);
+            }
+        }
+
+        function saveState(cloudPayload = null) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                showToast('ไม่สามารถบันทึกข้อมูลลงเครื่องได้', 'error');
+            }
+            if (cloudWebhookUrl && cloudPayload) {
+                sendCloudAction(cloudPayload);
+            }
+        }
+
+        // =========================================================================
+        // 2. DATE & FILTER HELPERS
+        // =========================================================================
+        function isDateInRange(txDateStr, preset, customStartId, customEndId) {
+            if (preset === 'ALL') return true;
+            
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (preset === 'TODAY') {
+                return txDateStr === todayStr;
+            }
+            if (preset === '7DAYS') {
+                const sevenDaysAgo = new Date(Date.now() - 6 * 86400000).toISOString().split('T')[0];
+                return txDateStr >= sevenDaysAgo && txDateStr <= todayStr;
+            }
+            if (preset === 'MONTH') {
+                const currentMonthPrefix = todayStr.substring(0, 7); // YYYY-MM
+                return txDateStr.startsWith(currentMonthPrefix);
+            }
+            if (preset === 'CUSTOM') {
+                const start = document.getElementById(customStartId).value;
+                const end = document.getElementById(customEndId).value;
+                if (start && txDateStr < start) return false;
+                if (end && txDateStr > end) return false;
+                return true;
+            }
+            return true;
+        }
+
+        function handleDashDatePreset() {
+            const preset = document.getElementById('dash-date-preset').value;
+            const customBox = document.getElementById('dash-custom-dates');
+            if (preset === 'CUSTOM') {
+                customBox.classList.remove('hidden');
+                customBox.classList.add('grid');
+            } else {
+                customBox.classList.add('hidden');
+                customBox.classList.remove('grid');
+            }
+            updateAllUI();
+        }
+
+        function handleHistDatePreset() {
+            const preset = document.getElementById('hist-date-preset').value;
+            const customBox = document.getElementById('hist-custom-dates');
+            if (preset === 'CUSTOM') {
+                customBox.classList.remove('hidden');
+                customBox.classList.add('grid');
+            } else {
+                customBox.classList.add('hidden');
+                customBox.classList.remove('grid');
+            }
+            renderAnalyticsAndHistory();
+        }
+
+        // =========================================================================
+        // 3. UI NAVIGATION & NOTIFICATIONS
+        // =========================================================================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('active', 'text-coco-700', 'bg-coco-50');
+                btn.classList.add('text-slate-400');
+                btn.querySelector('span').classList.replace('font-bold', 'font-medium');
+            });
+
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.add('active', 'text-coco-700', 'bg-coco-50');
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.querySelector('span').classList.replace('font-medium', 'font-bold');
+
+            if (tabName === 'analytics') {
+                renderAnalyticsAndHistory();
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-coco-800 text-white border-coco-600',
+                error: 'bg-red-600 text-white border-red-500',
+                warning: 'bg-amber-600 text-white border-amber-500'
+            };
+
+            const icons = {
+                success: 'check-circle',
+                error: 'alert-circle',
+                warning: 'info'
+            };
+
+            toast.className = `toast-animate flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border ${styles[type]} mb-2 text-sm font-medium`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-5 h-5 shrink-0"></i>
+                <span>${message}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, -20px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        function showConfirmModal(title, desc, onConfirm) {
+            const modal = document.getElementById('modal-container');
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            document.getElementById('modal-cancel').onclick = closeModal;
+            document.getElementById('modal-confirm').onclick = () => {
+                closeModal();
+                onConfirm();
+            };
+        }
+
+        // =========================================================================
+        // 4. POS SETUP, PROMOTION & BATCH PRODUCTION LOGIC
+        // =========================================================================
+        function togglePosSetup() {
+            document.getElementById('pos-setup-box').classList.toggle('hidden');
+        }
+
+        function toggleBatchCupBox() {
+            document.getElementById('batch-cup-box').classList.toggle('hidden');
+        }
+
+        function updatePosLocationDisplay() {
+            const loc = document.getElementById('pos-location').value.trim() || 'ไม่ได้ระบุ';
+            document.getElementById('pos-active-location-label').innerText = `สถานที่: ${loc}`;
+        }
+
+        function syncPosConfigToUI() {
+            const cfg = appState.posConfig;
+            document.getElementById('pos-location').value = cfg.location || '';
+            updatePosLocationDisplay();
+
+            // Setup inputs
+            document.getElementById('setup-coco-price').value = cfg.cocoPrice;
+            document.getElementById('setup-coco-promo-qty').value = cfg.cocoPromoQty;
+            document.getElementById('setup-coco-promo-price').value = cfg.cocoPromoPrice;
+            document.getElementById('setup-cup-price').value = cfg.cupPrice;
+            document.getElementById('setup-cup-promo-qty').value = cfg.cupPromoQty;
+            document.getElementById('setup-cup-promo-price').value = cfg.cupPromoPrice;
+
+            // POS Buttons & Labels
+            document.getElementById('pos-coco-subtitle').innerText = `ลูกละ ${cfg.cocoPrice}.- | โปร ${cfg.cocoPromoQty} ลูก ${cfg.cocoPromoPrice}.-`;
+            document.getElementById('btn-coco-unit-price').innerText = cfg.cocoPrice;
+            document.getElementById('btn-coco-promo-qty').innerText = cfg.cocoPromoQty;
+            document.getElementById('btn-coco-promo-price').innerText = cfg.cocoPromoPrice;
+
+            document.getElementById('pos-cup-subtitle').innerText = `แก้วละ ${cfg.cupPrice}.- | โปร ${cfg.cupPromoQty} แก้ว ${cfg.cupPromoPrice}.-`;
+            document.getElementById('btn-cup-unit-price').innerText = cfg.cupPrice;
+            document.getElementById('btn-cup-promo-qty').innerText = cfg.cupPromoQty;
+            document.getElementById('btn-cup-promo-price').innerText = cfg.cupPromoPrice;
+        }
+
+        function savePosSetup() {
+            const cfg = appState.posConfig;
+            cfg.location = document.getElementById('pos-location').value.trim() || 'หน้าร้าน';
+            cfg.cocoPrice = parseFloat(document.getElementById('setup-coco-price').value) || 20;
+            cfg.cocoPromoQty = parseInt(document.getElementById('setup-coco-promo-qty').value) || 6;
+            cfg.cocoPromoPrice = parseFloat(document.getElementById('setup-coco-promo-price').value) || 100;
+            
+            cfg.cupPrice = parseFloat(document.getElementById('setup-cup-price').value) || 35;
+            saveState({
+                action: 'UPDATE_CONFIG',
+                posConfig: appState.posConfig
+            });
+            syncPosConfigToUI();
+            updateCustomCocoPreview();
+            updateCustomCupPreview();
+            document.getElementById('pos-setup-box').classList.add('hidden');
+            showToast('บันทึกการตั้งค่าราคาและโปรโมชันแล้ว');
+        }
+
+        // สูตรคำนวณขายปลีกเป็นลูกตามการตั้งค่าปัจจุบัน
+        function calculateCoconutPromo(qty) {
+            const cfg = appState.posConfig;
+            const pQty = Math.max(1, cfg.cocoPromoQty);
+            const promoSets = Math.floor(qty / pQty);
+            const remainder = qty % pQty;
+            const total = (promoSets * cfg.cocoPromoPrice) + (remainder * cfg.cocoPrice);
+            
+            let breakdown = [];
+            if (promoSets > 0) breakdown.push(`${promoSets} โปร (${promoSets * cfg.cocoPromoPrice}.-)`);
+            if (remainder > 0) breakdown.push(`${remainder} ลูก (${remainder * cfg.cocoPrice}.-)`);
+            
+            return {
+                qty,
+                total,
+                breakdownText: breakdown.join(' + ')
+            };
+        }
+
+        // สูตรคำนวณขายเป็นแก้วตามการตั้งค่าปัจจุบัน
+        function calculateCupPromo(qty) {
+            const cfg = appState.posConfig;
+            const pQty = Math.max(1, cfg.cupPromoQty);
+            const promoSets = Math.floor(qty / pQty);
+            const remainder = qty % pQty;
+            const total = (promoSets * cfg.cupPromoPrice) + (remainder * cfg.cupPrice);
+            
+            let breakdown = [];
+            if (promoSets > 0) breakdown.push(`${promoSets} โปร (${promoSets * cfg.cupPromoPrice}.-)`);
+            if (remainder > 0) breakdown.push(`${remainder} แก้ว (${remainder * cfg.cupPrice}.-)`);
+            
+            return {
+                qty,
+                total,
+                breakdownText: breakdown.join(' + ')
+            };
+        }
+
+        function getPosMeta(itemNoteInputId = null) {
+            const date = document.getElementById('pos-date').value || new Date().toISOString().split('T')[0];
+            const location = document.getElementById('pos-location').value.trim();
+            const globalNote = document.getElementById('pos-note').value.trim();
+            const itemNote = itemNoteInputId ? (document.getElementById(itemNoteInputId)?.value.trim() || '') : '';
+            return { date, location, globalNote, itemNote };
+        }
+
+        function buildPosNote(autoDetail, meta) {
+            let parts = [autoDetail];
+            if (meta.location) parts.push(`📍${meta.location}`);
+            if (meta.itemNote) parts.push(`📝 ${meta.itemNote}`);
+            if (meta.globalNote) parts.push(`(รอบขาย: ${meta.globalNote})`);
+            return parts.join(' | ');
+        }
+
+        // ขายเป็นลูก (ปุ่มด่วน & กรอกเอง)
+        function quickSellCoconuts(qty) {
+            if (appState.stockCoconuts < qty) {
+                showToast(`สต็อกลูกมะพร้าวไม่พอ! (คงเหลือ ${appState.stockCoconuts} ลูก)`, 'error');
+                return;
+            }
+            recordCoconutSale(calculateCoconutPromo(qty));
+        }
+
+        function updateCustomCocoPreview() {
+            const qty = parseInt(document.getElementById('custom-coco-qty').value);
+            const previewBox = document.getElementById('custom-coco-preview');
+            if (!qty || qty <= 0) {
+                previewBox.classList.add('hidden');
+                return;
+            }
+            const calc = calculateCoconutPromo(qty);
+            document.getElementById('custom-coco-breakdown').innerText = calc.breakdownText;
+            document.getElementById('custom-coco-total').innerText = calc.total.toLocaleString();
+            previewBox.classList.remove('hidden');
+        }
+
+        function submitCustomCoconuts() {
+            const input = document.getElementById('custom-coco-qty');
+            const qty = parseInt(input.value);
+            if (!qty || qty <= 0) return;
+            if (appState.stockCoconuts < qty) {
+                showToast(`สต็อกไม่พอ! คงเหลือเพียง ${appState.stockCoconuts} ลูก`, 'error');
+                return;
+            }
+            recordCoconutSale(calculateCoconutPromo(qty));
+            input.value = '';
+            document.getElementById('custom-coco-preview').classList.add('hidden');
+        }
+
+        function recordCoconutSale(calc) {
+            const meta = getPosMeta('pos-coco-note');
+            appState.stockCoconuts = Math.max(0, appState.stockCoconuts - calc.qty);
+
+            const newTx = {
+                id: 'tx_' + Date.now(),
+                date: meta.date,
+                timestamp: Date.now(),
+                type: 'INCOME',
+                subType: 'RETAIL',
+                title: `ขายปลีก ${calc.qty} ลูก`,
+                amount: calc.total,
+                coconutsUsed: calc.qty,
+                location: meta.location,
+                note: buildPosNote(calc.breakdownText, meta)
+            };
+            appState.transactions.unshift(newTx);
+
+            if (document.getElementById('pos-coco-note')) {
+                document.getElementById('pos-coco-note').value = '';
+            }
+
+            saveState({
+                action: 'ADD_TRANSACTION',
+                transaction: newTx,
+                stockCoconuts: appState.stockCoconuts,
+                stockCups: appState.stockCups
+            });
+            updateAllUI();
+            showToast(`บันทึกขาย ${calc.qty} ลูก (+฿${calc.total.toLocaleString()})`);
+        }
+
+        // แปรรูปทำสต็อกแก้ว (เช่น 100 ลูก ทำได้ 45 แก้ว)
+        function submitCupBatchProduction() {
+            const cocoUsed = parseInt(document.getElementById('batch-coco-used').value) || 0;
+            const cupsProduced = parseInt(document.getElementById('batch-cups-produced').value) || 0;
+
+            if (cocoUsed <= 0 || cupsProduced <= 0) {
+                showToast('กรุณากรอกจำนวนลูกที่ใช้และจำนวนแก้วที่ได้', 'error');
+                return;
+            }
+            if (appState.stockCoconuts < cocoUsed) {
+                showToast(`สต็อกลูกมะพร้าวไม่พอ! (คงเหลือ ${appState.stockCoconuts} ลูก)`, 'error');
+                return;
+            }
+
+            const meta = getPosMeta('pos-cup-note');
+            appState.stockCoconuts -= cocoUsed;
+            appState.stockCups += cupsProduced;
+
+            const newTx = {
+                id: 'tx_' + Date.now(),
+                date: meta.date,
+                timestamp: Date.now(),
+                type: 'BATCH_CUP',
+                subType: 'CUP',
+                title: `ทำสต็อกน้ำ ${cupsProduced} แก้ว (ใช้ ${cocoUsed} ลูก)`,
+                amount: 0,
+                coconutsUsed: cocoUsed,
+                cupsAdded: cupsProduced,
+                location: meta.location,
+                note: buildPosNote(`เบิกลูก ${cocoUsed} ลูก -> ได้น้ำ ${cupsProduced} แก้ว`, meta)
+            };
+            appState.transactions.unshift(newTx);
+
+            document.getElementById('batch-coco-used').value = '';
+            document.getElementById('batch-cups-produced').value = '';
+            if (document.getElementById('pos-cup-note')) {
+                document.getElementById('pos-cup-note').value = '';
+            }
+            document.getElementById('batch-cup-box').classList.add('hidden');
+
+            saveState({
+                action: 'ADD_TRANSACTION',
+                transaction: newTx,
+                stockCoconuts: appState.stockCoconuts,
+                stockCups: appState.stockCups
+            });
+            updateAllUI();
+            showToast(`เพิ่มสต็อก +${cupsProduced} แก้ว (ตัดลูก -${cocoUsed} ลูก)`);
+        }
+
+        // ขายเป็นแก้ว (ตัดสต็อกแก้ว)
+        function quickSellCups(qty) {
+            if (appState.stockCups < qty) {
+                showToast(`สต็อกแก้วไม่พอ! (คงเหลือ ${appState.stockCups} แก้ว) กด "ทำสต็อกแก้ว" ก่อนครับ`, 'error');
+                return;
+            }
+            recordCupSale(calculateCupPromo(qty));
+        }
+
+        function updateCustomCupPreview() {
+            const qty = parseInt(document.getElementById('custom-cup-qty').value);
+            const previewBox = document.getElementById('custom-cup-preview');
+            if (!qty || qty <= 0) {
+                previewBox.classList.add('hidden');
+                return;
+            }
+            const calc = calculateCupPromo(qty);
+            document.getElementById('custom-cup-breakdown').innerText = calc.breakdownText;
+            document.getElementById('custom-cup-total').innerText = calc.total.toLocaleString();
+            previewBox.classList.remove('hidden');
+        }
+
+        function submitCustomCups() {
+            const input = document.getElementById('custom-cup-qty');
+            const qty = parseInt(input.value);
+            if (!qty || qty <= 0) return;
+            if (appState.stockCups < qty) {
+                showToast(`สต็อกแก้วไม่พอ! คงเหลือ ${appState.stockCups} แก้ว`, 'error');
+                return;
+            }
+            recordCupSale(calculateCupPromo(qty));
+            input.value = '';
+            document.getElementById('custom-cup-preview').classList.add('hidden');
+        }
+
+        function recordCupSale(calc) {
+            const meta = getPosMeta('pos-cup-note');
+            appState.stockCups = Math.max(0, appState.stockCups - calc.qty);
+
+            const newTx = {
+                id: 'tx_' + Date.now(),
+                date: meta.date,
+                timestamp: Date.now(),
+                type: 'INCOME',
+                subType: 'CUP',
+                title: `ขายน้ำมะพร้าว ${calc.qty} แก้ว`,
+                amount: calc.total,
+                cupsSold: calc.qty,
+                location: meta.location,
+                note: buildPosNote(calc.breakdownText, meta)
+            };
+            appState.transactions.unshift(newTx);
+
+            if (document.getElementById('pos-cup-note')) {
+                document.getElementById('pos-cup-note').value = '';
+            }
+
+            saveState({
+                action: 'ADD_TRANSACTION',
+                transaction: newTx,
+                stockCoconuts: appState.stockCoconuts,
+                stockCups: appState.stockCups
+            });
+            updateAllUI();
+            showToast(`บันทึกขาย ${calc.qty} แก้ว (+฿${calc.total.toLocaleString()})`);
+        }
+
+        // บันทึกรายการขายอื่นๆ (รายการ / จำนวน / หน่วย / กี่บาท / Note)
+        function submitOtherSale() {
+            const title = document.getElementById('other-sale-title').value.trim();
+            const qty = parseFloat(document.getElementById('other-sale-qty').value) || 0;
+            const unit = document.getElementById('other-sale-unit').value.trim();
+            const price = parseFloat(document.getElementById('other-sale-price').value) || 0;
+            const cocoDeduct = parseInt(document.getElementById('other-sale-coco-deduct').value) || 0;
+
+            if (!title) {
+                showToast('กรุณาระบุชื่อรายการขาย', 'error');
+                return;
+            }
+            if (price <= 0) {
+                showToast('กรุณาระบุจำนวนเงิน (กี่บาท)', 'error');
+                return;
+            }
+            if (cocoDeduct > 0 && appState.stockCoconuts < cocoDeduct) {
+                showToast(`สต็อกลูกมะพร้าวไม่พอ! (คงเหลือ ${appState.stockCoconuts} ลูก)`, 'error');
+                return;
+            }
+
+            const meta = getPosMeta('pos-other-note');
+            if (cocoDeduct > 0) {
+                appState.stockCoconuts = Math.max(0, appState.stockCoconuts - cocoDeduct);
+            }
+
+            const qtyUnitText = qty > 0 ? `${qty} ${unit || 'หน่วย'}` : '';
+            const displayTitle = qtyUnitText ? `${title} (${qtyUnitText})` : title;
+            const stockDetail = cocoDeduct > 0 ? `ตัดสต็อก ${cocoDeduct} ลูก` : 'ไม่ตัดสต็อกลูก';
+
+            const newTx = {
+                id: 'tx_' + Date.now(),
+                date: meta.date,
+                timestamp: Date.now(),
+                type: 'INCOME',
+                subType: 'BULK',
+                title: displayTitle,
+                amount: price,
+                coconutsUsed: cocoDeduct,
+                location: meta.location,
+                note: buildPosNote(stockDetail, meta)
+            };
+            appState.transactions.unshift(newTx);
+
+            document.getElementById('other-sale-title').value = '';
+            document.getElementById('other-sale-qty').value = '';
+            document.getElementById('other-sale-unit').value = '';
+            document.getElementById('other-sale-price').value = '';
+            document.getElementById('other-sale-coco-deduct').value = '';
+            document.getElementById('pos-other-note').value = '';
+
+            saveState({
+                action: 'ADD_TRANSACTION',
+                transaction: newTx,
+                stockCoconuts: appState.stockCoconuts,
+                stockCups: appState.stockCups
+            });
+            updateAllUI();
+            showToast(`บันทึก "${displayTitle}" (+฿${price.toLocaleString()})`);
+        }
+
+        function adjustCustomInput(inputId, delta) {
+            const input = document.getElementById(inputId);
+            let val = parseInt(input.value) || 0;
+            val = Math.max(1, val + delta);
+            input.value = val;
+            if (inputId === 'custom-coco-qty') updateCustomCocoPreview();
+            if (inputId === 'custom-cup-qty') updateCustomCupPreview();
+        }
+
+        // =========================================================================
+        // 5. HARVEST & STOCK LOGIC (คำนวณสัมพันธ์ 3 ช่องอัตโนมัติ)
+        // =========================================================================
+        let harvestEditHistory = []; // เก็บลำดับช่องที่ผู้ใช้กรอกล่าสุด
+
+        function clearHarvestWholesaleFields() {
+            document.getElementById('harvest-price').value = '';
+            document.getElementById('harvest-wholesale-qty').value = '';
+            document.getElementById('harvest-wholesale-amount').value = '';
+            harvestEditHistory = [];
+            updateHarvestStockPreview();
+        }
+
+        function handleHarvestTriCalc(changedField) {
+            if (changedField !== 'total') {
+                harvestEditHistory = harvestEditHistory.filter(f => f !== changedField);
+                harvestEditHistory.push(changedField);
+            }
+
+            const priceEl = document.getElementById('harvest-price');
+            const qtyEl = document.getElementById('harvest-wholesale-qty');
+            const amountEl = document.getElementById('harvest-wholesale-amount');
+
+            const price = parseFloat(priceEl.value);
+            const qty = parseFloat(qtyEl.value);
+            const amount = parseFloat(amountEl.value);
+
+            const hasPrice = !isNaN(price) && price > 0;
+            const hasQty = !isNaN(qty) && qty >= 0 && qtyEl.value !== '';
+            const hasAmount = !isNaN(amount) && amount >= 0 && amountEl.value !== '';
+
+            // หา 2 ช่องล่าสุดที่ผู้ใช้พิมพ์ เพื่อคำนวณช่องที่ 3
+            const recentTwo = harvestEditHistory.slice(-2);
+
+            if (recentTwo.includes('price') && recentTwo.includes('qty') && hasPrice && hasQty) {
+                amountEl.value = Number((price * qty).toFixed(2));
+            } else if (recentTwo.includes('price') && recentTwo.includes('amount') && hasPrice && hasAmount) {
+                qtyEl.value = Math.round(amount / price);
+            } else if (recentTwo.includes('qty') && recentTwo.includes('amount') && hasQty && qty > 0 && hasAmount) {
+                priceEl.value = Number((amount / qty).toFixed(2));
+            }
+
+            updateHarvestStockPreview();
+        }
+
+        function updateHarvestStockPreview() {
+            const total = parseInt(document.getElementById('harvest-total').value) || 0;
+            const wholesale = parseFloat(document.getElementById('harvest-wholesale-qty').value) || 0;
+            const amount = parseFloat(document.getElementById('harvest-wholesale-amount').value) || 0;
+
+            const stockToAdd = Math.max(0, total - wholesale);
+
+            document.getElementById('harvest-preview-income').innerText = amount.toLocaleString();
+            document.getElementById('harvest-preview-stock').innerText = stockToAdd.toLocaleString();
+        }
+
+        function submitHarvest(e) {
+            e.preventDefault();
+            const date = document.getElementById('harvest-date').value;
+            const total = parseInt(document.getElementById('harvest-total').value) || 0;
+            const wholesale = parseFloat(document.getElementById('harvest-wholesale-qty').value) || 0;
+            const price = parseFloat(document.getElementById('harvest-price').value) || 0;
+            const wholesaleIncome = parseFloat(document.getElementById('harvest-wholesale-amount').value) || 0;
+            const userNote = document.getElementById('harvest-note').value.trim();
+
+            if (total <= 0) {
+                showToast('กรุณาระบุจำนวนมะพร้าวที่ตัดได้', 'error');
+                return;
+            }
+            if (wholesale > total) {
+                showToast('จำนวนขายหน้าสวนต้องไม่เกินจำนวนที่ตัดได้ทั้งหมด', 'error');
+                return;
+            }
+
+            const stockAdded = Math.max(0, total - wholesale);
+            appState.stockCoconuts += stockAdded;
+
+            let noteParts = [];
+            if (wholesale > 0) noteParts.push(`ขายหน้าสวน ${wholesale} ลูก @${price}.-`);
+            if (stockAdded > 0) noteParts.push(`เข้าสต็อก ${stockAdded} ลูก`);
+            if (userNote) noteParts.push(`Note: ${userNote}`);
+
+            const newTx = {
+                id: 'tx_' + Date.now(),
+                date: date,
+                timestamp: Date.now(),
+                type: 'HARVEST',
+                subType: 'WHOLESALE',
+                title: `ตัดมะพร้าว ${total} ลูก` + (wholesale > 0 ? ` (ขายส่ง ${wholesale} ลูก)` : ' (เก็บขายเองทั้งหมด)'),
+                amount: wholesaleIncome,
+                totalHarvested: total,
+                wholesaleQty: wholesale,
+                pricePerUnit: price,
+                stockAdded: stockAdded,
+                note: noteParts.join(' | ')
+            };
+            appState.transactions.unshift(newTx);
+
+            saveState({
+                action: 'ADD_TRANSACTION',
+                transaction: newTx,
+                stockCoconuts: appState.stockCoconuts,
+                stockCups: appState.stockCups
+            });
+            updateAllUI();
+
+            document.getElementById('harvest-total').value = '';
+            clearHarvestWholesaleFields();
+            document.getElementById('harvest-note').value = '';
+            showToast(`บันทึกรอบตัดสำเร็จ! เพิ่มสต็อก +${stockAdded} ลูก`);
+        }
+
+        // =========================================================================
+        // 6. EXPENSE LOGIC (Pull down menu + เติมเองเมื่อเลือกอื่นๆ)
+        // =========================================================================
+        function handleExpenseCategoryChange() {
+            const val = document.getElementById('expense-category-select').value;
+            const customBox = document.getElementById('expense-custom-cat-box');
+            const customInput = document.getElementById('expense-custom-cat-input');
+
+            if (val === 'OTHER') {
+                customBox.classList.remove('hidden');
+                customInput.required = true;
+                customInput.focus();
+            } else {
+                customBox.classList.add('hidden');
+                customInput.required = false;
+            }
+        }
+
+        function submitExpense(e) {
+            e.preventDefault();
+            const selectVal = document.getElementById('expense-category-select').value;
+            const customVal = document.getElementById('expense-custom-cat-input').value.trim();
+            const category = selectVal === 'OTHER' ? (customVal || 'ค่าใช้จ่ายอื่นๆ') : selectVal;
+            
+            const amount = parseFloat(document.getElementById('expense-amount').value);
+            const date = document.getElementById('expense-date').value;
+            const note = document.getElementById('expense-note').value.trim();
+
+            if (!amount || amount <= 0) {
+                showToast('กรุณาระบุจำนวนเงินรายจ่าย', 'error');
+                return;
+            }
+
+            const newTx = {
+                id: 'tx_' + Date.now(),
+                date: date,
+                timestamp: Date.now(),
+                type: 'EXPENSE',
+                subType: 'EXPENSE',
+                category: category,
+                title: category,
+                amount: amount,
+                note: note || '-'
+            };
+            appState.transactions.unshift(newTx);
+
+            saveState({
+                action: 'ADD_TRANSACTION',
+                transaction: newTx,
+                stockCoconuts: appState.stockCoconuts,
+                stockCups: appState.stockCups
+            });
+            updateAllUI();
+
+            document.getElementById('expense-amount').value = '';
+            document.getElementById('expense-note').value = '';
+            document.getElementById('expense-custom-cat-input').value = '';
+            showToast(`บันทึกรายจ่าย "${category}" -฿${amount.toLocaleString()}`, 'warning');
+        }
+
+        // =========================================================================
+        // 7. DASHBOARD, ANALYTICS & HISTORY RENDERING
+        // =========================================================================
+        function updateAllUI() {
+            const dashPreset = document.getElementById('dash-date-preset').value;
+            const dashView = document.getElementById('dash-view-mode').value;
+
+            let totalIncome = 0;
+            let totalExpense = 0;
+
+            appState.transactions.forEach(tx => {
+                if (!isDateInRange(tx.date, dashPreset, 'dash-start-date', 'dash-end-date')) return;
+
+                if (tx.type === 'INCOME' || tx.type === 'HARVEST') {
+                    if (dashView === 'ALL') {
+                        totalIncome += Number(tx.amount || 0);
+                    } else if (dashView === 'WHOLESALE' && tx.subType === 'WHOLESALE') {
+                        totalIncome += Number(tx.amount || 0);
+                    } else if (dashView === 'POS' && ['RETAIL', 'CUP', 'BULK'].includes(tx.subType)) {
+                        totalIncome += Number(tx.amount || 0);
+                    }
+                } else if (tx.type === 'EXPENSE') {
+                    totalExpense += Number(tx.amount || 0);
+                }
+            });
+
+            const netProfit = totalIncome - totalExpense;
+
+            // อัปเดตสต็อกคงเหลือ (เรียลไทม์เสมอ)
+            document.getElementById('top-stock-coco').innerText = Number(appState.stockCoconuts).toLocaleString();
+            document.getElementById('top-stock-cup').innerText = Number(appState.stockCups).toLocaleString();
+            document.getElementById('pos-coco-stock-badge').innerText = Number(appState.stockCoconuts).toLocaleString();
+            document.getElementById('pos-cup-stock-badge').innerText = Number(appState.stockCups).toLocaleString();
+
+            // อัปเดตตัวเลขการเงินบน Dashboard
+            document.getElementById('top-income').innerText = '฿' + totalIncome.toLocaleString();
+            document.getElementById('top-expense').innerText = '฿' + totalExpense.toLocaleString();
+            
+            const profitEl = document.getElementById('top-profit');
+            profitEl.innerText = (netProfit >= 0 ? '฿' : '-฿') + Math.abs(netProfit).toLocaleString();
+            profitEl.className = `text-lg font-bold ${netProfit >= 0 ? 'text-emerald-300' : 'text-red-300'}`;
+
+            if (!document.getElementById('tab-analytics').classList.contains('hidden')) {
+                renderAnalyticsAndHistory();
+            }
+        }
+
+        function renderAnalyticsAndHistory() {
+            const datePreset = document.getElementById('hist-date-preset').value;
+            const typeFilter = document.getElementById('history-filter').value;
+
+            let wholesaleRev = 0, wholesaleQty = 0;
+            let retailRev = 0, retailQty = 0;
+            let cupRev = 0, cupsSoldTotal = 0;
+            let bulkRev = 0, bulkCount = 0;
+            let periodExpense = 0;
+
+            const filteredList = [];
+
+            appState.transactions.forEach(tx => {
+                if (!isDateInRange(tx.date, datePreset, 'hist-start-date', 'hist-end-date')) return;
+
+                // เก็บสถิติภาพรวมในช่วงวันที่นั้น
+                if (tx.subType === 'WHOLESALE') {
+                    wholesaleRev += Number(tx.amount || 0);
+                    wholesaleQty += Number(tx.wholesaleQty || 0);
+                } else if (tx.subType === 'RETAIL') {
+                    retailRev += Number(tx.amount || 0);
+                    retailQty += Number(tx.coconutsUsed || 0);
+                } else if (tx.subType === 'CUP' && tx.type === 'INCOME') {
+                    cupRev += Number(tx.amount || 0);
+                    cupsSoldTotal += Number(tx.cupsSold || 0);
+                } else if (tx.subType === 'BULK') {
+                    bulkRev += Number(tx.amount || 0);
+                    bulkCount += 1;
+                } else if (tx.type === 'EXPENSE') {
+                    periodExpense += Number(tx.amount || 0);
+                }
+
+                // กรองรายการที่จะแสดงในลิสต์ประวัติ
+                let matchType = false;
+                if (typeFilter === 'ALL') matchType = true;
+                else if (typeFilter === 'WHOLESALE' && tx.subType === 'WHOLESALE') matchType = true;
+                else if (typeFilter === 'RETAIL' && tx.subType === 'RETAIL') matchType = true;
+                else if (typeFilter === 'CUP' && tx.subType === 'CUP') matchType = true;
+                else if (typeFilter === 'BULK' && tx.subType === 'BULK') matchType = true;
+                else if (typeFilter === 'EXPENSE' && tx.type === 'EXPENSE') matchType = true;
+
+                if (matchType) filteredList.push(tx);
+            });
+
+            const grandIncome = wholesaleRev + retailRev + cupRev + bulkRev;
+            document.getElementById('analytics-summary-subtitle').innerText = 
+                `รายรับรวม ฿${grandIncome.toLocaleString()} | รายจ่าย ฿${periodExpense.toLocaleString()}`;
+
+            // อัปเดตกราฟแท่งสัดส่วน
+            if (grandIncome === 0) {
+                document.getElementById('bar-wholesale').style.width = '25%';
+                document.getElementById('bar-retail').style.width = '25%';
+                document.getElementById('bar-cup').style.width = '25%';
+                document.getElementById('bar-bulk').style.width = '25%';
+            } else {
+                document.getElementById('bar-wholesale').style.width = `${(wholesaleRev / grandIncome) * 100}%`;
+                document.getElementById('bar-retail').style.width = `${(retailRev / grandIncome) * 100}%`;
+                document.getElementById('bar-cup').style.width = `${(cupRev / grandIncome) * 100}%`;
+                document.getElementById('bar-bulk').style.width = `${(bulkRev / grandIncome) * 100}%`;
+            }
+
+            document.getElementById('stat-wholesale-total').innerText = '฿' + wholesaleRev.toLocaleString();
+            document.getElementById('stat-wholesale-sub').innerText = `${wholesaleQty.toLocaleString()} ลูก`;
+
+            document.getElementById('stat-retail-total').innerText = '฿' + retailRev.toLocaleString();
+            document.getElementById('stat-retail-sub').innerText = `${retailQty.toLocaleString()} ลูก`;
+
+            document.getElementById('stat-cup-total').innerText = '฿' + cupRev.toLocaleString();
+            document.getElementById('stat-cup-sub').innerText = `${cupsSoldTotal.toLocaleString()} แก้ว`;
+
+            document.getElementById('stat-bulk-total').innerText = '฿' + bulkRev.toLocaleString();
+            document.getElementById('stat-bulk-sub').innerText = `${bulkCount.toLocaleString()} รายการ`;
+
+            // Render กราฟเส้นราคาหน้าสวนตามช่วงวันที่ที่เลือก
+            renderWholesalePriceLineChart(datePreset);
+
+            // Render รายการประวัติ
+            document.getElementById('history-count').innerText = filteredList.length;
+            const container = document.getElementById('transaction-list');
+            container.innerHTML = '';
+
+            if (filteredList.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">ไม่พบรายการตามตัวกรองที่เลือก</div>`;
+                return;
+            }
+
+            filteredList.forEach(tx => {
+                const isExpense = tx.type === 'EXPENSE';
+                const isBatch = tx.type === 'BATCH_CUP';
+                
+                let badgeColor = 'bg-coco-100 text-coco-700';
+                let iconEmoji = '🥥';
+                
+                if (isExpense) {
+                    badgeColor = 'bg-red-100 text-red-700';
+                    iconEmoji = '💸';
+                } else if (tx.subType === 'WHOLESALE') {
+                    badgeColor = 'bg-amber-100 text-amber-700';
+                    iconEmoji = '🌴';
+                } else if (tx.subType === 'CUP') {
+                    badgeColor = 'bg-sky-100 text-sky-700';
+                    iconEmoji = isBatch ? '🔄' : '🥤';
+                } else if (tx.subType === 'BULK') {
+                    badgeColor = 'bg-purple-100 text-purple-700';
+                    iconEmoji = '🛍️';
+                }
+
+                const dateObj = new Date(tx.date);
+                const thaiDate = dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+
+                let stockChangeText = '';
+                if (tx.stockAdded > 0) stockChangeText += `+${tx.stockAdded} ลูก `;
+                if (tx.coconutsUsed > 0) stockChangeText += `-${tx.coconutsUsed} ลูก `;
+                if (tx.cupsAdded > 0) stockChangeText += `+${tx.cupsAdded} แก้ว `;
+                if (tx.cupsSold > 0) stockChangeText += `-${tx.cupsSold} แก้ว `;
+
+                const itemEl = document.createElement('div');
+                itemEl.className = 'pt-3 first:pt-0 flex items-center justify-between gap-3';
+                itemEl.innerHTML = `
+                    <div class="flex items-start gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-2xl ${badgeColor} flex items-center justify-center text-lg shrink-0 mt-0.5">
+                            ${iconEmoji}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-sm font-bold text-slate-800 truncate">${tx.title}</p>
+                            <p class="text-xs text-slate-500 font-body break-words">${tx.note || ''}</p>
+                            <span class="text-[10px] text-slate-400 font-medium">${thaiDate}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-right">
+                            ${!isBatch ? `
+                                <p class="text-sm font-bold ${isExpense ? 'text-red-600' : 'text-coco-700'}">
+                                    ${isExpense ? '-' : '+'}฿${Number(tx.amount).toLocaleString()}
+                                </p>
+                            ` : `<p class="text-xs font-bold text-sky-600">แปรรูปสต็อก</p>`}
+                            ${stockChangeText ? `<span class="text-[10px] font-semibold text-slate-400 block">${stockChangeText}</span>` : ''}
+                        </div>
+                        <button onclick="confirmDeleteTransaction('${tx.id}')" title="ลบรายการ" class="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition btn-press">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(itemEl);
+            });
+
+            lucide.createIcons();
+        }
+
+        // วาดกราฟเส้นราคาหน้าสวน (บาท/ลูก) ด้วย SVG
+        function renderWholesalePriceLineChart(datePreset) {
+            const container = document.getElementById('wholesale-line-chart-container');
+            const statsLabel = document.getElementById('wholesale-price-stats');
+
+            // ดึงเฉพาะรายการขายส่งหน้าสวนที่มีราคาต่อลูก และเรียงจากเก่าไปใหม่
+            const pointsData = appState.transactions
+                .filter(tx => tx.subType === 'WHOLESALE' && Number(tx.pricePerUnit) > 0)
+                .filter(tx => isDateInRange(tx.date, datePreset, 'hist-start-date', 'hist-end-date'))
+                .map(tx => ({
+                    date: tx.date,
+                    timestamp: tx.timestamp || 0,
+                    price: Number(tx.pricePerUnit),
+                    qty: Number(tx.wholesaleQty || 0)
+                }))
+                .sort((a, b) => a.date.localeCompare(b.date) || a.timestamp - b.timestamp);
+
+            if (pointsData.length === 0) {
+                statsLabel.innerText = 'ยังไม่มีข้อมูลราคาหน้าสวนในช่วงนี้';
+                container.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs bg-slate-50 rounded-2xl border border-dashed border-slate-200">ไม่พบประวัติราคาขายหน้าสวนในช่วงวันที่ที่เลือก</div>`;
+                return;
+            }
+
+            const prices = pointsData.map(p => p.price);
+            const maxPrice = Math.max(...prices);
+            const minPrice = Math.min(...prices);
+            const avgPrice = prices.reduce((sum, val) => sum + val, 0) / prices.length;
+
+            statsLabel.innerText = `สูงสุด ฿${maxPrice} | ต่ำสุด ฿${minPrice} | เฉลี่ย ฿${avgPrice.toFixed(2)}`;
+
+            // กำหนดขนาด SVG (ยืดตามจำนวนจุดข้อมูลหากมีหลายรอบตัด)
+            const pointSpacing = 68;
+            const padLeft = 36;
+            const padRight = 36;
+            const padTop = 28;
+            const padBottom = 30;
+            const chartHeight = 160;
+            const chartWidth = Math.max(320, padLeft + padRight + (Math.max(1, pointsData.length - 1) * pointSpacing));
+            const plotHeight = chartHeight - padTop - padBottom;
+
+            const range = maxPrice - minPrice;
+            const yMin = range === 0 ? Math.max(0, minPrice - 2) : Math.max(0, minPrice - range * 0.25);
+            const yMax = range === 0 ? maxPrice + 2 : maxPrice + range * 0.25;
+            const ySpan = Math.max(1, yMax - yMin);
+
+            const coords = pointsData.map((d, idx) => {
+                const x = pointsData.length === 1 
+                    ? chartWidth / 2 
+                    : padLeft + (idx * ((chartWidth - padLeft - padRight) / (pointsData.length - 1)));
+                const y = padTop + plotHeight - (((d.price - yMin) / ySpan) * plotHeight);
+                const thaiDate = new Date(d.date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+                return { x, y, price: d.price, label: thaiDate };
+            });
+
+            const polylinePoints = coords.map(c => `${c.x},${c.y}`).join(' ');
+            const areaPoints = coords.length > 1 
+                ? `${coords[0].x},${padTop + plotHeight} ${polylinePoints} ${coords[coords.length - 1].x},${padTop + plotHeight}`
+                : '';
+
+            // เส้น Grid แนวนอน 3 เส้น
+            const gridLines = [0, 0.5, 1].map(ratio => {
+                const gy = padTop + (plotHeight * ratio);
+                return `<line x1="${padLeft - 10}" y1="${gy}" x2="${chartWidth - padRight + 10}" y2="${gy}" stroke="#f1f5f9" stroke-width="1" />`;
+            }).join('');
+
+            const dotsAndLabels = coords.map(c => `
+                <circle cx="${c.x}" cy="${c.y}" r="5" fill="#f59e0b" stroke="#ffffff" stroke-width="2" />
+                <text x="${c.x}" y="${c.y - 10}" text-anchor="middle" fill="#b45309" font-size="11" font-weight="700" font-family="Sarabun, sans-serif">฿${c.price}</text>
+                <text x="${c.x}" y="${chartHeight - 8}" text-anchor="middle" fill="#64748b" font-size="10" font-weight="500" font-family="Sarabun, sans-serif">${c.label}</text>
+            `).join('');
+
+            container.innerHTML = `
+                <svg width="${chartWidth}" height="${chartHeight}" viewBox="0 0 ${chartWidth} ${chartHeight}" class="overflow-visible mx-auto block">
+                    <defs>
+                        <linearGradient id="priceAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28"/>
+                            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0"/>
+                        </linearGradient>
+                    </defs>
+                    ${gridLines}
+                    ${areaPoints ? `<polygon points="${areaPoints}" fill="url(#priceAreaGrad)" />` : ''}
+                    ${coords.length > 1 ? `<polyline fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />` : ''}
+                    ${dotsAndLabels}
+                </svg>
+            `;
+        }
+
+        // ลบรายการและคืนยอดสต็อกลูก/แก้วให้อัตโนมัติ
+        function confirmDeleteTransaction(txId) {
+            const tx = appState.transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            showConfirmModal(
+                'ลบรายการนี้?',
+                `ต้องการลบ "${tx.title}" ใช่หรือไม่? ระบบจะคืนยอดสต็อกและปรับปรุงบัญชีให้อัตโนมัติ`,
+                () => {
+                    if (tx.stockAdded) appState.stockCoconuts = Math.max(0, appState.stockCoconuts - tx.stockAdded);
+                    if (tx.coconutsUsed) appState.stockCoconuts += tx.coconutsUsed;
+                    if (tx.cupsAdded) appState.stockCups = Math.max(0, appState.stockCups - tx.cupsAdded);
+                    if (tx.cupsSold) appState.stockCups += tx.cupsSold;
+
+                    appState.transactions = appState.transactions.filter(t => t.id !== txId);
+                    saveState({
+                        action: 'DELETE_TRANSACTION',
+                        id: txId,
+                        stockCoconuts: appState.stockCoconuts,
+                        stockCups: appState.stockCups
+                    });
+                    updateAllUI();
+                    showToast('ลบรายการและคืนยอดสต็อกเรียบร้อยแล้ว');
+                }
+            );
+        }
+
+        function confirmResetData() {
+            showConfirmModal(
+                'รีเซ็ตข้อมูลทั้งหมด?',
+                'ข้อมูลที่บันทึกไว้จะถูกล้างและกลับไปเป็นข้อมูลตัวอย่างเริ่มต้น ยืนยันหรือไม่?',
+                () => {
+                    appState = getSampleData();
+                    saveState({
+                        action: 'SYNC_ALL',
+                        state: appState
+                    });
+                    syncPosConfigToUI();
+                    updateAllUI();
+                    showToast('รีเซ็ตเป็นข้อมูลตัวอย่างเรียบร้อยแล้ว');
+                }
+            );
+        }
+
+        function exportToCSV() {
+            if (appState.transactions.length === 0) {
+                showToast('ไม่มีข้อมูลสำหรับส่งออก', 'warning');
+                return;
+            }
+
+            let csvContent = '\uFEFF';
+            csvContent += 'วันที่,ประเภท,ช่องทาง/หมวดหมู่,รายการ,จำนวนเงิน(บาท),สต็อกลูก(+/-),สต็อกแก้ว(+/-),หมายเหตุ\n';
+
+            appState.transactions.forEach(tx => {
+                const typeThai = tx.type === 'EXPENSE' ? 'รายจ่าย' : (tx.type === 'HARVEST' ? 'รอบตัด/ขายส่ง' : (tx.type === 'BATCH_CUP' ? 'แปรรูปสต็อก' : 'รายรับขายปลีก'));
+                const subTypeThai = tx.subType === 'WHOLESALE' ? 'ขายหน้าสวน' : 
+                                    tx.subType === 'RETAIL' ? 'ขายปลีกเป็นลูก' : 
+                                    tx.subType === 'CUP' ? 'ขายเป็นแก้ว' : 
+                                    tx.subType === 'BULK' ? 'ขายเหมา' : (tx.category || 'รายจ่าย');
+                
+                const amount = tx.type === 'EXPENSE' ? -Math.abs(tx.amount) : tx.amount;
+                const cocoDelta = (tx.stockAdded || 0) - (tx.coconutsUsed || 0);
+                const cupDelta = (tx.cupsAdded || 0) - (tx.cupsSold || 0);
+                const cleanTitle = `"${(tx.title || '').replace(/"/g, '""')}"`;
+                const cleanNote = `"${(tx.note || '').replace(/"/g, '""')}"`;
+
+                csvContent += `${tx.date},${typeThai},${subTypeThai},${cleanTitle},${amount},${cocoDelta},${cupDelta},${cleanNote}\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const todayStr = new Date().toISOString().split('T')[0];
+            
+            link.setAttribute('href', url);
+            link.setAttribute('download', `บัญชีสวนมะพร้าว_${todayStr}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('ดาวน์โหลดไฟล์บัญชี CSV เรียบร้อยแล้ว');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadState();
+        });
+    </script>
+</body>
+</html>
